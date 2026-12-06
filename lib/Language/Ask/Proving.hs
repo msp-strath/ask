@@ -26,6 +26,7 @@ import Language.Ask.Typing
 import Debug.Trace
 
 trice = const id
+trece = const id
 
 by :: Tm -> Appl -> AM TmR
 by goal a@(_, (t, _, r) :$$ ss) | elem t [Uid, Sym] = do
@@ -158,6 +159,7 @@ isItThisProp goal hyp = cope (hy False)
     return
   where  -- this is ghastly
     hy heh = do
+      True <- trece ("TRY: " ++ show hyp) $ return True
       doorStop
       smegUp hyp
       cope (unify' heh (TC "Prop" []) hyp goal)
@@ -169,7 +171,7 @@ isItThisProp goal hyp = cope (hy False)
 given :: Tm -> AM Bool{-proven?-}
 given goal = do
   ga <- gamma
-  True <- trice ("GIVEN: " ++ show goal ++ " from?\n" ++
+  True <- trece ("GIVEN: " ++ show goal ++ " from?\n" ++
              show (filter (\case {Bind _ _ -> True; Hyp _ _ -> True; _ -> False})
              (ga <>> [])))
            $ return True

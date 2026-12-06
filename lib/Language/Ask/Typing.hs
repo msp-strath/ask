@@ -34,6 +34,7 @@ import Language.Ask.Glueing
 import Language.Ask.Context
 
 track = const id
+treck = const id
 
 
 ------------------------------------------------------------------------------
@@ -319,7 +320,7 @@ elabEq lhs rhs = do
         return $ TC "=" [ty, lhs, rhs]
 
 elabTm :: ConMode -> Tm -> Appl -> AM Tm
--- elabTm m ty ([(T (LB (_, _, "[") _ _), _ , _)], a) | trace (show ty ++ " on " ++ show a) False = undefined
+-- elabTm m ty ([(T (LB (_, _, "[") _ _), _ , _)], a) | track (show ty ++ " on " ++ show a) False = undefined
 elabTm m ty (_, a) | track (show ty ++ " on " ++ show a) False = undefined
 elabTm m ty (ls, (Sym, _, "=") :$$ [lhs, rhs]) = do
   unify Type ty Prop
@@ -503,8 +504,10 @@ unify' heh ty a b = do  -- pay more attention to types
   ty <- unsize ty
   a <- if heh then hnf a else pure a
   b <- if heh then hnf b else pure b
-  True <- track (show a ++ " =? " ++ show b) (return True)
+  True <- treck (show a ++ " =? " ++ show b) (return True)
   case (a, b) of
+    (TQ _ a, b) -> unify' heh ty a b
+    (a, TQ _ b) -> unify' heh ty a b
     (TC "$" [a, TE (TP (z, _)), i], TC "$" [b, TE (TP (y, _)), j])
       | z == y && i == j -> unify' heh Type a b
     (TC f as, TC g bs) -> do

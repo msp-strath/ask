@@ -31,6 +31,7 @@ import Language.Ask.Progging
 
 tracy = const id
 tripe = const id
+trope = const id
 
 type Anno =
   ( Status
@@ -158,6 +159,7 @@ chkProg p gr mr ps src@(h,b) = do
         (rfold e4p sb ty)
 
 bracked :: (Tm, Tm) -> Maybe [Subgoal]
+bracked ab | trope ("BRACKED: " ++ show ab) False = undefined
 bracked (TQ y l, TQ _ r) = case bracked (l, r) of
   Just qs -> Just qs
   _ -> pure [PROVE (TC "=" [y, l, r])]
@@ -168,10 +170,39 @@ bracked (TC c ss, TC d ts)
   | c == d, Just sts <- halfZip ss ts
   = concat <$> traverse bracked sts
 bracked (TE e, TE f) = help (e, f) where
+  help ab | trope ("BRACKED-HELP: " ++ show ab) False = undefined
   help (s ::: _, t ::: _) = bracked (s, t)
   help (e :$ s, f :$ t) = (++) <$> help (e, f) <*> bracked (s, t)
+  help (TF (g, _) _ _, TF (h, _) _ _) = [] <$ guard (g == h)
   help (e, f) = [] <$ guard (e == f)
 bracked (s, t) = [] <$ guard (s == t)
+
+brackedAM :: (Tm, Tm) -> AM (Maybe [Subgoal])
+brackedAM ab | trope ("BRACKED: " ++ show ab) False = undefined
+brackedAM (TQ y l, TQ _ r) = brackedAM (l, r) >>= \case
+  Just qs -> pure (Just qs)
+  _ -> pure (Just [PROVE (TC "=" [y, l, r])])
+  -- try to ensure that the type on the right is also y
+brackedAM (TQ y l, t) = brackedAM (l, t)
+brackedAM (s, TQ y r) = brackedAM (s, r)
+brackedAM (TC c ss, TC d ts)
+  | c == d, Just sts <- halfZip ss ts
+  = do
+    sgs <- traverse brackedAM sts
+    pure (concat <$> sequenceA sgs)
+brackedAM (TE e, TE f) = help (e, f) where
+  help ab | trope ("BRACKED-HELP: " ++ show ab) False = undefined
+  help (s ::: _, t ::: _) = brackedAM (s, t)
+  help (e :$ s, f :$ t) = do
+    gs <- help (e, f)
+    hs <- brackedAM (s, t)
+    pure ((++) <$> gs <*> hs)
+  help (TF (g, Hide sch) as bs, TF (h, _) cs ds) | g == h = do
+    eqFun sch (as, bs) (cs, ds)
+    True <- trope "FUNOK!" $ return True
+    pure (Just [])
+  help (e, f) = pure ([] <$ guard (e == f))
+brackedAM (s, t) = pure ([] <$ guard (s == t))
 
 
 -- this type is highly provisional
@@ -199,7 +230,12 @@ chkProof g m ps src = do
         Stub False -> case gt of
           TC "=" (ty : ts) -> -- | length ts > 2 ->
             let noah (a : b : cs) = do
+                  {-
                   case bracked (a, b) of
+                    Just qs -> () <$ traverse fred qs
+                    _ -> () <$ fred (PROVE (TC "=" [ty, a, b]))
+                  -}
+                  brackedAM (a, b) >>= \case
                     Just qs -> () <$ traverse fred qs
                     _ -> () <$ fred (PROVE (TC "=" [ty, a, b]))
                   noah (b : cs)
