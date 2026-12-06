@@ -893,9 +893,9 @@ conSplit m t = do
 tested :: Tm -> Tm -> Tm -> AM ()
 tested ty lhs rhs = flip (cope (equal ty (lhs, rhs))) return $ \ _ -> do
   ty  <- unsize ty
-  lhs <- hnf lhs
-  rhs <- hnf rhs
-  case (ty, lhs, rhs) of
+  lhs' <- hnf lhs
+  rhs' <- hnf rhs
+  case (ty, lhs', rhs') of
     (TC d _, TC a _, TC b _)
       | a /= b && d /= "Prop" -> demand . PROVE $ FALSE
     (TC t _, TC c ss, TC d ts) | c == d && t /= "Prop" -> do
